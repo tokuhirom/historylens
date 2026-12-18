@@ -1,7 +1,12 @@
 import { describe, expect, test } from 'vitest';
 import { DEFAULT_CONFIG } from '../config/default';
 import type { DomainConfig } from '../types';
-import { categorizePage } from './categorization';
+import {
+  categorizePage,
+  isIgnoredCategory,
+  isShortLivedCategory,
+  shouldStoreBodyText
+} from './categorization';
 
 // Test the matchesPattern function indirectly through categorizePage
 describe('matchesPattern (via categorizePage)', () => {
@@ -228,5 +233,25 @@ describe('DEFAULT_CONFIG patterns', () => {
       DEFAULT_CONFIG
     );
     expect(result.category).toBe('📁 Accessed Shared File');
+  });
+});
+
+describe('category helpers', () => {
+  test('isIgnoredCategory matches labels containing "ignored"', () => {
+    expect(isIgnoredCategory('🚫 Ignored')).toBe(true);
+    expect(isIgnoredCategory('ignored sites')).toBe(true);
+    expect(isIgnoredCategory('📝 Read Article')).toBe(false);
+  });
+
+  test('shouldStoreBodyText is false for unknown and ignored pages', () => {
+    expect(shouldStoreBodyText('unknown')).toBe(false);
+    expect(shouldStoreBodyText('🚫 Ignored')).toBe(false);
+    expect(shouldStoreBodyText('📝 Read Article')).toBe(true);
+  });
+
+  test('isShortLivedCategory covers unknown and ignored pages', () => {
+    expect(isShortLivedCategory('unknown')).toBe(true);
+    expect(isShortLivedCategory('🚫 Ignored')).toBe(true);
+    expect(isShortLivedCategory('🔍 Reviewed PR')).toBe(false);
   });
 });
