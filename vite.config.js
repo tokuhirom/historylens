@@ -9,9 +9,9 @@ export default defineConfig({
     emptyOutDir: true,
     rollupOptions: {
       input: {
-        dashboard: resolve(__dirname, 'src/dashboard.tsx'),
-        background: resolve(__dirname, 'src/background.ts'),
-        options: resolve(__dirname, 'src/options.tsx')
+        dashboard: resolve(import.meta.dirname, 'src/dashboard.tsx'),
+        background: resolve(import.meta.dirname, 'src/background.ts'),
+        options: resolve(import.meta.dirname, 'src/options.tsx')
       },
       output: {
         entryFileNames: '[name].js'

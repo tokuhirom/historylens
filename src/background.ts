@@ -1,7 +1,8 @@
-import { DEFAULT_CONFIG } from './config/default.js';
-import { openDatabase } from './db.js';
-import type { ActivityEntry, DomainConfig, LogActivityMessage, LogActivityResponse } from './types';
-import { categorizePage } from './utils/categorization.js';
+import { DEFAULT_CONFIG } from './config/default';
+import { loadDomainConfig, loadStoredDomainConfig, saveDomainConfig } from './config/storage';
+import { openDatabase } from './db';
+import type { ActivityEntry, BackgroundMessage, DomainConfig, LogActivityResponse } from './types';
+import { categorizePage } from './utils/categorization';
 
 console.log('✅ background.ts loaded');
 
@@ -21,15 +22,15 @@ chrome.action.onClicked.addListener((_tab) => {
 
 // Initial setup
 chrome.runtime.onInstalled.addListener(async (details) => {
-  const result = await chrome.storage.sync.get('domainConfig');
+  const storedConfig = await loadStoredDomainConfig();
 
-  if (!result.domainConfig) {
+  if (!storedConfig) {
     // First time installation
-    await chrome.storage.sync.set({ domainConfig: DEFAULT_CONFIG });
+    await saveDomainConfig(DEFAULT_CONFIG);
   } else if (details.reason === 'update') {
     // Extension updated - merge new defaults with existing config
-    const mergedConfig = mergeConfigs(result.domainConfig, DEFAULT_CONFIG);
-    await chrome.storage.sync.set({ domainConfig: mergedConfig });
+    const mergedConfig = mergeConfigs(storedConfig, DEFAULT_CONFIG);
+    await saveDomainConfig(mergedConfig);
     console.log('✅ Merged new default patterns with existing configuration');
   }
 });
@@ -69,8 +70,7 @@ async function cleanupOldEntries() {
 // Recategorize all entries in the activity table
 async function recategorizeAllEntries() {
   const db = await openDatabase();
-  const result = await chrome.storage.sync.get('domainConfig');
-  const config: DomainConfig = result.domainConfig || DEFAULT_CONFIG;
+  const config = await loadDomainConfig();
 
   // Read all entries in one transaction, then close it before awaiting
   const allEntries = await new Promise<ActivityEntry[]>((resolve, reject) => {
@@ -120,12 +120,12 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 // Cleanup on startup and merge new default patterns
 chrome.runtime.onStartup.addListener(async () => {
   // Merge new default patterns if any
-  const result = await chrome.storage.sync.get('domainConfig');
-  if (result.domainConfig) {
-    const mergedConfig = mergeConfigs(result.domainConfig, DEFAULT_CONFIG);
+  const storedConfig = await loadStoredDomainConfig();
+  if (storedConfig) {
+    const mergedConfig = mergeConfigs(storedConfig, DEFAULT_CONFIG);
     // Only update if there are new patterns
-    if (mergedConfig.length > result.domainConfig.length) {
-      await chrome.storage.sync.set({ domainConfig: mergedConfig });
+    if (mergedConfig.length > storedConfig.length) {
+      await saveDomainConfig(mergedConfig);
       console.log('✅ Added new default patterns on startup');
     }
   }
@@ -136,7 +136,7 @@ chrome.runtime.onStartup.addListener(async () => {
 // Message listener
 chrome.runtime.onMessage.addListener(
   (
-    message: LogActivityMessage | { type: 'suppress-recording'; url: string },
+    message: BackgroundMessage,
     _sender,
     sendResponse: (response: LogActivityResponse) => void
   ): boolean => {
@@ -157,7 +157,7 @@ chrome.runtime.onMessage.addListener(
         })
         .catch((error) => {
           console.error('Error recategorizing all:', error);
-          sendResponse({ status: 'error', error });
+          sendResponse({ status: 'error', error: String(error) });
         });
       return true;
     }

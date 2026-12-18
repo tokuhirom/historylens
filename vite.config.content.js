@@ -7,15 +7,14 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: false,
     lib: {
-      entry: resolve(__dirname, 'src/content.ts'),
+      entry: resolve(import.meta.dirname, 'src/content.ts'),
       formats: ['iife'],
       name: 'DailyTraceContent',
       fileName: () => 'content.js'
     },
     rollupOptions: {
       output: {
-        extend: true,
-        inlineDynamicImports: true
+        extend: true
       }
     }
   }

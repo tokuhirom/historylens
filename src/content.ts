@@ -1,10 +1,9 @@
-import type { ActivityEntry, DomainConfig, LogActivityMessage, LogActivityResponse } from './types';
+import { loadDomainConfig } from './config/storage';
+import type { ActivityEntry, LogActivityMessage, LogActivityResponse } from './types';
 import { categorizePage } from './utils/categorization';
 
 // Main function to record page activity
 async function recordPageActivity() {
-  const timestamp = new Date().toISOString();
-
   // Check for canonical URL
   const canonicalLink = document.querySelector('link[rel="canonical"]') as HTMLLinkElement;
   const currentUrl = canonicalLink?.href || location.href;
@@ -34,21 +33,20 @@ async function recordPageActivity() {
   }
 
   // Load configuration
-  const result = await chrome.storage.sync.get('domainConfig');
-  const config: DomainConfig = result.domainConfig || [];
+  const config = await loadDomainConfig([]);
 
   // Categorize the page
   const { category, normalizedUrl } = categorizePage(currentUrl, config);
 
   // For matched patterns, include full body text
   // For unknown categories, only include basic info to save space
+  // innerText is intentional: it returns only the rendered (visible) text.
+  // biome-ignore lint/performance/useDomNodeTextContent: visible text is what we want to index
   const bodyText = category !== 'unknown' ? document.body?.innerText?.slice(0, 100000) || '' : '';
 
   const entry: ActivityEntry = {
-    id: crypto.randomUUID(),
     title,
     url: normalizedUrl,
-    timestamp,
     category,
     bodyText
   };
@@ -62,7 +60,7 @@ async function recordPageActivity() {
   // Send to background script
   chrome.runtime.sendMessage<LogActivityMessage, LogActivityResponse>(
     { type: 'log-activity', entry },
-    (res: { status: string; error?: unknown }) => {
+    (res) => {
       if (res?.status === 'ok') {
         console.log('✅ Sent to background successfully');
       } else if (res?.status === 'skipped') {

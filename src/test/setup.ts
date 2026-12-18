@@ -1,24 +1,15 @@
 import { vi } from 'vitest';
 
-// Extend global type to include chrome
-declare global {
-  var chrome: {
-    storage: {
-      sync: {
-        get: ReturnType<typeof vi.fn>;
-        set: ReturnType<typeof vi.fn>;
-      };
-    };
-    runtime: {
-      sendMessage: ReturnType<typeof vi.fn>;
-    };
-  };
-}
-
-// Mock Chrome API for tests
-global.chrome = {
+// Minimal Chrome API mock for tests.
+// The real `chrome` type comes from @types/chrome; the mock is cast so that
+// production code keeps the accurate type information.
+globalThis.chrome = {
   storage: {
     sync: {
+      get: vi.fn(),
+      set: vi.fn()
+    },
+    local: {
       get: vi.fn(),
       set: vi.fn()
     }
@@ -26,4 +17,4 @@ global.chrome = {
   runtime: {
     sendMessage: vi.fn()
   }
-};
+} as unknown as typeof chrome;

@@ -12,7 +12,14 @@ npm run preview  # Preview the built extension
 ```
 
 ### Code Quality
-The project uses Biome for linting and formatting. There are no dedicated lint/format scripts - Biome runs automatically via pre-commit hooks using Husky and lint-staged.
+```bash
+npm run lint:check  # Biome lint + format check (no writes)
+npm run lint        # Biome check with autofix
+npm run typecheck   # TypeScript type check (tsc --noEmit)
+npm run test:run    # Run Vitest once
+npm run check       # All of the above + build (same as CI)
+```
+Biome also runs on staged files via the Husky pre-commit hook (lint-staged).
 
 ## Architecture
 
@@ -26,7 +33,7 @@ This is a Chrome Extension (Manifest V3) that provides smart browsing history ma
 
 ### 2. Content Script (`src/content.ts`)
 - Injected into supported websites to capture page data
-- Detects page type based on URL patterns (doc-view, doc-edit, pr-view, schedule, article)
+- Categorizes the page using user-configurable URL patterns (`src/utils/categorization.ts`)
 - Extracts title, URL, and body text (limited to 100k characters)
 - Sends captured data to background script via Chrome runtime messages
 
@@ -47,23 +54,20 @@ This is a Chrome Extension (Manifest V3) that provides smart browsing history ma
 Uses IndexedDB with the following structure:
 - Database: "HistoryLensDB"
 - Object Store: "activity" (primary key: url)
-- Indexes: "updatedAt", "type"
-- Entry fields: url, title, type, bodyText, firstSeenAt, updatedAt
+- Indexes: "updatedAt", "category"
+- Entry fields: url, title, category, bodyText, firstSeenAt, updatedAt
 
-### Supported Platforms
-The extension tracks activities on:
-- Confluence (configurable domain)
-- GitHub/GitHub Enterprise (configurable domain)
-- Technical article sites (StackOverflow, Zenn, Qiita)
-- Schedule systems (Cybozu - configurable domain)
-- Presentation platforms (Speaker Deck)
+### URL Pattern Configuration
+- Patterns (`{ pattern, category }`) are stored in `chrome.storage` and edited on the options page
+- Defaults live in `src/config/default.ts`; always read/write the config through `src/config/storage.ts`
+- Pages that match no pattern are stored with category `unknown` and cleaned up after 7 days
 
 ## Development Notes
 
 - All data is stored locally in IndexedDB - no external API calls
 - Confluence edit URLs are automatically normalized to view URLs
 - The project uses TypeScript with strict mode enabled
-- No test framework is configured - testing appears to be manual
+- Tests use Vitest with happy-dom; the Chrome API mock lives in `src/test/setup.ts`
 - Build output goes to `dist/` directory which is gitignored
 
 ## Code Style Rules
@@ -73,7 +77,7 @@ The extension tracks activities on:
 - Use descriptive English names for variables, functions, and types
 
 ## Pre-Commit Checks
-- Run `npm run format` `npm run lint` `npm run build` `npm run test` before commit and check the command result.
+- Run `npm run format` and `npm run check` before commit and check the command result.
 
 ## Git Workflow
 - Don't commit to the main branch directly, create new branch for each modification

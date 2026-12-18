@@ -1,4 +1,4 @@
-import type Fuse from 'fuse.js';
+import type { FuseResult } from 'fuse.js';
 import type { FunctionalComponent } from 'preact';
 import type { Entry } from '../types/dashboard-types';
 import {
@@ -9,7 +9,7 @@ import {
 } from '../utils/dashboard-utils';
 
 interface SearchResultsProps {
-  results: Fuse.FuseResult<Entry>[];
+  results: FuseResult<Entry>[];
 }
 
 export const SearchResults: FunctionalComponent<SearchResultsProps> = ({ results }) => {

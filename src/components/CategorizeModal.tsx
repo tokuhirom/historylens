@@ -1,7 +1,8 @@
 import type { FunctionalComponent } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
+import { loadDomainConfig, saveDomainConfig } from '../config/storage';
 import { DEFAULT_SUGGESTIONS } from '../constants/suggestions';
-import type { DomainConfig, UrlPattern } from '../types';
+import type { UrlPattern } from '../types';
 
 interface CategorizeModalProps {
   url: string;
@@ -61,8 +62,7 @@ export const CategorizeModal: FunctionalComponent<CategorizeModalProps> = ({
   // Load existing categories on mount
   useEffect(() => {
     const loadExistingCategories = async () => {
-      const result = await chrome.storage.sync.get('domainConfig');
-      const config: DomainConfig = result.domainConfig || [];
+      const config = await loadDomainConfig([]);
       const categories = [...new Set(config.map((item) => item.category))];
       setExistingCategories(categories);
     };
@@ -110,8 +110,7 @@ export const CategorizeModal: FunctionalComponent<CategorizeModalProps> = ({
     setIsSaving(true);
     try {
       // Get current config
-      const result = await chrome.storage.sync.get('domainConfig');
-      const currentConfig: DomainConfig = result.domainConfig || [];
+      const currentConfig = await loadDomainConfig([]);
 
       // Add new pattern
       const newPattern: UrlPattern = {
@@ -121,7 +120,7 @@ export const CategorizeModal: FunctionalComponent<CategorizeModalProps> = ({
       const updatedConfig = [...currentConfig, newPattern];
 
       // Save updated config
-      await chrome.storage.sync.set({ domainConfig: updatedConfig });
+      await saveDomainConfig(updatedConfig);
 
       // Trigger recategorization
       await chrome.runtime.sendMessage({ type: 'recategorize-all' });

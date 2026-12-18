@@ -1,11 +1,9 @@
 export type ActivityEntry = {
-  id?: string; // content.ts で生成。background.ts 側では省略可
   url: string;
   title: string;
   category: string;
-  updatedAt?: string; // background.ts 側で付与
-  firstSeenAt?: string; // background.ts 側で付与
-  timestamp?: string; // content.ts 側で生成（初回記録時刻）
+  updatedAt?: string; // Set by background.ts
+  firstSeenAt?: string; // Set by background.ts on the first visit
   bodyText?: string;
 };
 
@@ -13,6 +11,19 @@ export type LogActivityMessage = {
   type: 'log-activity';
   entry: ActivityEntry;
 };
+
+export type SuppressRecordingMessage = {
+  type: 'suppress-recording';
+  url: string;
+};
+
+export type RecategorizeAllMessage = {
+  type: 'recategorize-all';
+};
+
+// All messages handled by the background service worker
+export type BackgroundMessage =
+  LogActivityMessage | SuppressRecordingMessage | RecategorizeAllMessage;
 
 export type LogActivityResponse = {
   status: 'ok' | 'error' | 'skipped';

@@ -1,6 +1,7 @@
 import { type FunctionalComponent, render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { DEFAULT_CONFIG } from './config/default';
+import { loadDomainConfig, saveDomainConfig } from './config/storage';
 import type { DomainConfig, UrlPattern } from './types';
 
 interface PatternItemProps {
@@ -53,9 +54,7 @@ const Options: FunctionalComponent = () => {
   }, []);
 
   const loadOptions = async () => {
-    const result = await chrome.storage.sync.get('domainConfig');
-    const loadedConfig = result.domainConfig || DEFAULT_CONFIG;
-    setConfig(loadedConfig);
+    setConfig(await loadDomainConfig());
   };
 
   const showStatus = (message: string, type: 'success' | 'error') => {
@@ -89,7 +88,7 @@ const Options: FunctionalComponent = () => {
     const cleanedConfig: DomainConfig = config.filter((p) => p.pattern.trim() && p.category.trim());
 
     try {
-      await chrome.storage.sync.set({ domainConfig: cleanedConfig });
+      await saveDomainConfig(cleanedConfig);
       showStatus('Settings saved successfully', 'success');
     } catch (error) {
       showStatus('Failed to save settings', 'error');
@@ -100,7 +99,7 @@ const Options: FunctionalComponent = () => {
   const resetToDefaults = async () => {
     setConfig(DEFAULT_CONFIG);
     try {
-      await chrome.storage.sync.set({ domainConfig: DEFAULT_CONFIG });
+      await saveDomainConfig(DEFAULT_CONFIG);
       showStatus('Reset to defaults successfully', 'success');
     } catch (error) {
       showStatus('Failed to reset settings', 'error');
