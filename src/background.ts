@@ -4,6 +4,7 @@ import { openDatabase } from './db';
 import type { ActivityEntry, BackgroundMessage, DomainConfig, LogActivityResponse } from './types';
 import { categorizePage, isShortLivedCategory, shouldStoreBodyText } from './utils/categorization';
 import { isFromExtensionPage, sanitizeLogActivityEntry } from './utils/message-validation';
+import { normalizeUrl } from './utils/normalize-url';
 import { RecordingSuppressor } from './utils/suppress';
 
 console.log('✅ background.ts loaded');
@@ -34,8 +35,37 @@ chrome.runtime.onInstalled.addListener(async (details) => {
     const mergedConfig = mergeConfigs(storedConfig, DEFAULT_CONFIG);
     await saveDomainConfig(mergedConfig);
     console.log('✅ Merged new default patterns with existing configuration');
+    await renormalizeStoredUrls();
   }
 });
+
+// Re-apply URL normalization to stored entries, so that secrets recorded by
+// older versions (tokens, OAuth codes, signatures in the URL) are removed.
+async function renormalizeStoredUrls() {
+  const db = await openDatabase();
+  const allEntries = await new Promise<ActivityEntry[]>((resolve, reject) => {
+    const req = db.transaction('activity', 'readonly').objectStore('activity').getAll();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+
+  const changed = allEntries.filter((entry) => normalizeUrl(entry.url) !== entry.url);
+  if (changed.length === 0) return;
+
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction('activity', 'readwrite');
+    const store = tx.objectStore('activity');
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+
+    for (const entry of changed) {
+      store.delete(entry.url);
+      // An existing entry under the normalized URL wins, so nothing newer is overwritten
+      store.add({ ...entry, url: normalizeUrl(entry.url) }).onerror = (e) => e.preventDefault();
+    }
+  });
+  console.log(`✅ Re-normalized ${changed.length} stored URLs`);
+}
 
 // Suppress recording of pages opened from the dashboard
 const SUPPRESS_DURATION_MS = 5000;

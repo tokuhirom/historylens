@@ -5,6 +5,38 @@ function isTrackingParam(name: string): boolean {
   return TRACKING_PARAM_PATTERNS.some((pattern) => pattern.test(name));
 }
 
+// Query parameters that can carry credentials or one-time secrets
+// (OAuth callbacks, password reset links, pre-signed URLs, magic links).
+// They must not be stored in the history or show up in exports.
+const SENSITIVE_PARAM_PATTERNS = [
+  /token/i, // token, access_token, id_token, refresh_token, reset_token, ...
+  /secret/i, // secret, client_secret
+  /passw(or)?d/i,
+  /^pwd$/i,
+  /^code$/i, // OAuth authorization code
+  /^state$/i, // OAuth state
+  /^nonce$/i,
+  /^otp$/i,
+  /^api_?key$/i,
+  /^session(_?id)?$/i,
+  /^auth$/i,
+  /^ticket$/i,
+  /^sig(nature)?$/i,
+  /^x-amz-(credential|signature|security-token)$/i,
+  /^x-goog-(credential|signature)$/i
+];
+
+export function isSensitiveParam(name: string): boolean {
+  return SENSITIVE_PARAM_PATTERNS.some((pattern) => pattern.test(name));
+}
+
+// Implicit OAuth flows return tokens in the fragment (#access_token=...)
+function hashContainsSensitiveParam(hash: string): boolean {
+  if (!hash.includes('=')) return false;
+  const params = new URLSearchParams(hash.slice(1));
+  return [...params.keys()].some(isSensitiveParam);
+}
+
 // Normalize a URL so that visits to the same document share one entry.
 // Rules are based on the URL itself, not on the user-editable category label.
 export function normalizeUrl(url: string): string {
@@ -29,9 +61,12 @@ export function normalizeUrl(url: string): string {
     urlObj.hash = '';
   }
 
-  // Remove tracking parameters
+  // Remove tracking and sensitive parameters
   for (const name of [...urlObj.searchParams.keys()]) {
-    if (isTrackingParam(name)) urlObj.searchParams.delete(name);
+    if (isTrackingParam(name) || isSensitiveParam(name)) urlObj.searchParams.delete(name);
+  }
+  if (hashContainsSensitiveParam(urlObj.hash)) {
+    urlObj.hash = '';
   }
 
   return urlObj.toString();
