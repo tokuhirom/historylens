@@ -1,4 +1,5 @@
 import type { DomainConfig } from '../types';
+import { normalizeUrl } from './normalize-url';
 
 export const UNKNOWN_CATEGORY = 'unknown';
 
@@ -39,29 +40,10 @@ function matchesPattern(url: string, pattern: string): boolean {
 
 // Categorize the current page based on URL patterns and domain configuration
 export function categorizePage(url: string, config: DomainConfig): CategorizedPage {
-  const urlObj = new URL(url);
-  const pathname = urlObj.pathname;
-  let normalizedUrl = url;
+  const normalizedUrl = normalizeUrl(url);
 
-  // Check all patterns
   for (const pattern of config) {
     if (matchesPattern(url, pattern.pattern)) {
-      // Special handling for Confluence URLs - keep only pageId
-      if (pattern.category.includes('Doc') && pathname.includes('/pages/viewpage.action')) {
-        const pageId = urlObj.searchParams.get('pageId');
-        if (pageId) {
-          urlObj.search = '';
-          urlObj.searchParams.set('pageId', pageId);
-          normalizedUrl = urlObj.toString();
-        }
-      }
-
-      // Special handling for PR URLs - remove hash fragment
-      if (pattern.category.includes('PR') || pattern.category.includes('Pull Request')) {
-        urlObj.hash = '';
-        normalizedUrl = urlObj.toString();
-      }
-
       return { category: pattern.category, normalizedUrl };
     }
   }
