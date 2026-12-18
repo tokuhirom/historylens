@@ -1,45 +1,63 @@
-import Fuse, { type FuseResult } from 'fuse.js';
 import { type FunctionalComponent, render } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { RawLogs } from './components/RawLogs';
 import { SearchResults } from './components/SearchResults';
 import { WeeklyReport } from './components/WeeklyReport';
 import { openDatabase } from './db';
 import type { Entry } from './types/dashboard-types';
+import {
+  createSearchIndex,
+  type SearchIndex,
+  type SearchResult,
+  searchEntries
+} from './utils/search';
+
+// Wait for the user to stop typing before searching
+const SEARCH_DEBOUNCE_MS = 200;
+
+async function loadAllEntries(): Promise<Entry[]> {
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const req = db.transaction('activity', 'readonly').objectStore('activity').getAll();
+    req.onsuccess = () => resolve(req.result as Entry[]);
+    req.onerror = () => reject(req.error);
+  });
+}
 
 const Dashboard: FunctionalComponent = () => {
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<FuseResult<Entry>[]>([]);
+  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
   const [activeTab, setActiveTab] = useState<'weekly' | 'raw'>('weekly');
   const [isRecategorizing, setIsRecategorizing] = useState(false);
+  // The index is built lazily on the first search and reused afterwards
+  const searchIndexRef = useRef<Promise<SearchIndex> | null>(null);
 
   useEffect(() => {
     if (searchQuery.trim() === '') {
       setSearchResults([]);
+      // Drop the cached index so the next search picks up newly recorded pages
+      searchIndexRef.current = null;
       return;
     }
 
-    async function search() {
-      const db = await openDatabase();
-      const tx = db.transaction('activity', 'readonly');
-      const store = tx.objectStore('activity');
-      const req = store.getAll();
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      if (!searchIndexRef.current) {
+        searchIndexRef.current = loadAllEntries().then(createSearchIndex);
+      }
+      try {
+        const index = await searchIndexRef.current;
+        if (!cancelled) setSearchResults(searchEntries(index, searchQuery));
+      } catch (error) {
+        searchIndexRef.current = null;
+        console.error('Search failed:', error);
+      }
+    }, SEARCH_DEBOUNCE_MS);
 
-      req.onsuccess = () => {
-        const allEntries = req.result as Entry[];
-        // For search, include all entries (even unknown)
-        const fuse = new Fuse(allEntries, {
-          keys: ['title', 'url', 'bodyText'],
-          threshold: 0.4,
-          includeScore: true,
-          useExtendedSearch: true
-        });
-        const results = fuse.search(searchQuery);
-        setSearchResults(results);
-      };
-    }
-
-    search();
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [searchQuery]);
 
   const handleRecategorize = async () => {

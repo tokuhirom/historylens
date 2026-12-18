@@ -1,6 +1,4 @@
-import type { FuseResult } from 'fuse.js';
 import type { FunctionalComponent } from 'preact';
-import type { Entry } from '../types/dashboard-types';
 import { isIgnoredCategory } from '../utils/categorization';
 import {
   formatDateTime,
@@ -8,9 +6,10 @@ import {
   getDomain,
   getFaviconUrl
 } from '../utils/dashboard-utils';
+import type { SearchResult } from '../utils/search';
 
 interface SearchResultsProps {
-  results: FuseResult<Entry>[];
+  results: SearchResult[];
 }
 
 export const SearchResults: FunctionalComponent<SearchResultsProps> = ({ results }) => {
