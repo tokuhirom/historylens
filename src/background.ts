@@ -1,4 +1,5 @@
 import { DEFAULT_CONFIG } from './config/default';
+import { isExcludedUrl, loadExcludedSites, onExcludedSitesChanged } from './config/excluded-sites';
 import { loadDomainConfig, loadStoredDomainConfig, saveDomainConfig } from './config/storage';
 import { openDatabase } from './db';
 import type { ActivityEntry, BackgroundMessage, DomainConfig, LogActivityResponse } from './types';
@@ -37,6 +38,39 @@ chrome.runtime.onInstalled.addListener(async (details) => {
     console.log('✅ Merged new default patterns with existing configuration');
     await renormalizeStoredUrls();
   }
+
+  // Remove entries recorded on sites that are excluded by default
+  await purgeExcludedEntries(await loadExcludedSites());
+});
+
+// Delete stored entries whose URL belongs to an excluded site
+async function purgeExcludedEntries(excludedSites: string[]) {
+  if (excludedSites.length === 0) return;
+  const db = await openDatabase();
+  let deleted = 0;
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction('activity', 'readwrite');
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    const request = tx.objectStore('activity').openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      if (isExcludedUrl((cursor.value as ActivityEntry).url, excludedSites)) {
+        cursor.delete();
+        deleted++;
+      }
+      cursor.continue();
+    };
+  });
+  if (deleted > 0) console.log(`🗑️ Deleted ${deleted} entries on excluded sites`);
+}
+
+// When the user adds excluded sites, remove what was already recorded there
+onExcludedSitesChanged((sites) => {
+  purgeExcludedEntries(sites).catch((error) => {
+    console.error('Failed to purge excluded entries:', error);
+  });
 });
 
 // Re-apply URL normalization to stored entries, so that secrets recorded by
@@ -255,13 +289,16 @@ chrome.runtime.onMessage.addListener(
         return false;
       }
 
-      if (suppressor.isSuppressed(pageEntry.url)) {
-        console.log('🚫 suppressed recording for', pageEntry.url);
-        sendResponse({ status: 'skipped' });
-        return false;
-      }
-
-      logActivity(pageEntry)
+      loadExcludedSites()
+        .then((excludedSites): LogActivityResponse | Promise<LogActivityResponse> => {
+          // Never store anything for excluded sites, even if a page reports it
+          if (isExcludedUrl(pageEntry.url, excludedSites)) return { status: 'skipped' };
+          if (suppressor.isSuppressed(pageEntry.url)) {
+            console.log('🚫 suppressed recording for', pageEntry.url);
+            return { status: 'skipped' };
+          }
+          return logActivity(pageEntry);
+        })
         .then(sendResponse)
         .catch((error) => sendResponse({ status: 'error', error: String(error) }));
       return true;

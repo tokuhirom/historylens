@@ -1,6 +1,12 @@
 import { type FunctionalComponent, render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { DEFAULT_CONFIG } from './config/default';
+import {
+  DEFAULT_EXCLUDED_SITES,
+  loadExcludedSites,
+  parseExcludedSites,
+  saveExcludedSites
+} from './config/excluded-sites';
 import { loadDomainConfig, saveDomainConfig } from './config/storage';
 import type { DomainConfig, UrlPattern } from './types';
 
@@ -47,6 +53,7 @@ const Status: FunctionalComponent<StatusProps> = ({ message, type }) => {
 
 const Options: FunctionalComponent = () => {
   const [config, setConfig] = useState<DomainConfig>(DEFAULT_CONFIG);
+  const [excludedSitesText, setExcludedSitesText] = useState('');
   const [status, setStatus] = useState<StatusProps>({ message: '', type: '' });
 
   useEffect(() => {
@@ -55,6 +62,7 @@ const Options: FunctionalComponent = () => {
 
   const loadOptions = async () => {
     setConfig(await loadDomainConfig());
+    setExcludedSitesText((await loadExcludedSites()).join('\n'));
   };
 
   const showStatus = (message: string, type: 'success' | 'error') => {
@@ -89,6 +97,9 @@ const Options: FunctionalComponent = () => {
 
     try {
       await saveDomainConfig(cleanedConfig);
+      const excludedSites = parseExcludedSites(excludedSitesText);
+      await saveExcludedSites(excludedSites);
+      setExcludedSitesText(excludedSites.join('\n'));
       showStatus('Settings saved successfully', 'success');
     } catch (error) {
       showStatus('Failed to save settings', 'error');
@@ -161,6 +172,28 @@ const Options: FunctionalComponent = () => {
 
         <button type="button" class="add-button" onClick={addPattern}>
           + Add New Pattern
+        </button>
+
+        <h2>Excluded Sites</h2>
+        <div class="instructions">
+          <p>
+            Nothing is recorded on these sites or their subdomains: no URL, no title, no page text.
+            Use this for mail, banking and other private sites. One site per line (e.g.,
+            mail.example.com). Entries already recorded on a site are deleted when you add it here.
+          </p>
+        </div>
+        <textarea
+          class="excluded-sites"
+          rows={12}
+          value={excludedSitesText}
+          onInput={(e) => setExcludedSitesText((e.target as HTMLTextAreaElement).value)}
+        />
+        <button
+          type="button"
+          class="add-button"
+          onClick={() => setExcludedSitesText(DEFAULT_EXCLUDED_SITES.join('\n'))}
+        >
+          Restore Default Excluded Sites
         </button>
 
         <div class="button-group">

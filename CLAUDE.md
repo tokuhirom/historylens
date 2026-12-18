@@ -61,6 +61,11 @@ Uses IndexedDB with the following structure:
 - Patterns (`{ pattern, category }`) are stored in `chrome.storage` and edited on the options page
 - Defaults live in `src/config/default.ts`; always read/write the config through `src/config/storage.ts`
 - Pages that match no pattern are stored with category `unknown` and cleaned up after 7 days
+- Excluded sites (`src/config/excluded-sites.ts`: mail, banks, sign-in pages by default, editable on the options page) are never recorded at all
+
+### Security
+- The background script only accepts `log-activity` from its own content script in a top-level frame, and only for URLs on the sender's site (`src/utils/message-validation.ts`); control messages are accepted only from extension pages
+- Credentials and one-time secrets in query strings are stripped by `normalizeUrl`
 
 ## Development Notes
 

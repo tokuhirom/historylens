@@ -1,3 +1,4 @@
+import { isExcludedUrl, loadExcludedSites } from './config/excluded-sites';
 import { loadDomainConfig } from './config/storage';
 import type { ActivityEntry, LogActivityMessage, LogActivityResponse } from './types';
 import { categorizePage, shouldStoreBodyText } from './utils/categorization';
@@ -61,9 +62,14 @@ function getVisibleBodyText(): string {
 
 // Record the current page activity
 async function recordPageActivity(isInitialLoad: boolean) {
+  // Excluded sites (mail, banks, ...) are never read or recorded
+  const excludedSites = await loadExcludedSites();
+  if (isExcludedUrl(location.href, excludedSites)) return;
+
   const canonicalHref = getCanonicalHref();
   const currentUrl = resolvePageUrl(location.href, canonicalHref, lastCanonicalHref, isInitialLoad);
   lastCanonicalHref = canonicalHref;
+  if (isExcludedUrl(currentUrl, excludedSites)) return;
 
   const config = await loadDomainConfig([]);
   const { category, normalizedUrl } = categorizePage(currentUrl, config);
