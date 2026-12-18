@@ -12,10 +12,12 @@ It automatically categorizes your browsing history into meaningful groups like a
 - 🔎 **Full-Text Search** - Quickly find past activities using keyword search across titles and content
 - ⚙️ **Flexible Pattern Configuration** - Configure URL patterns and their categories through the options page
 - 🎯 **Smart Suggestions** - Built-in category suggestions and autocomplete for easy categorization
-- 🖼️ **Favicon Display** - Visual identification of sites with automatic favicon loading
+- 🖼️ **Favicon Display** - Favicons from Chrome's local favicon cache (no external requests)
+- 📋 **Markdown Export** - Copy a week of activity as Markdown for daily/weekly reports
 - 🔒 **Privacy First** - All data stored locally in IndexedDB, never sent to external servers
 - 🚫 **Smart Suppression** - Prevents duplicate entries when opening links from the dashboard
-- 🗑️ **Automatic Cleanup** - Removes old uncategorized entries after 7 days
+- 🗑️ **Automatic Cleanup** - Removes uncategorized and ignored entries after 7 days
+- 🧭 **SPA Support** - Records pages reached by in-page navigation (GitHub, X, YouTube, ...)
 
 ## 🧩 Use Cases
 
@@ -33,8 +35,11 @@ historylens/
 │   ├── content.ts         # Content script for activity detection
 │   ├── dashboard.tsx      # Preact-based activity dashboard
 │   ├── options.tsx        # Preact-based settings page
-│   ├── types.ts          # TypeScript type definitions
-│   └── db.ts             # IndexedDB utilities
+│   ├── components/        # Dashboard UI components
+│   ├── config/            # Default patterns and settings storage
+│   ├── utils/             # Categorization, URL normalization, search, export
+│   ├── types.ts           # TypeScript type definitions
+│   └── db.ts              # IndexedDB utilities
 ├── public/
 │   ├── manifest.json     # Chrome extension manifest (V3)
 │   └── icons/           # Extension icons
@@ -103,13 +108,13 @@ Each URL pattern can have a custom category label. Examples:
 
 ## 💾 Data Storage
 
-- **Local Storage Only**: All data stored in browser's IndexedDB (HistoryLensDB)
-- **No Cloud Sync**: Your data never leaves your machine
+- **Local Storage Only**: All browsing data is stored in the browser's IndexedDB (HistoryLensDB)
+- **Settings Sync**: Only the URL pattern settings are saved in `chrome.storage.sync`, so they follow your Chrome profile; browsing data is never synced
 - **Recorded Fields**:
   - Page title and URL (with smart extraction for SPAs like X/Twitter)
   - Custom category label
   - Timestamp of first and last visit
-  - Full text content for matched patterns (for search functionality)
+  - Full text content for matched patterns (for search functionality); unknown and ignored pages are stored without body text
 
 ## 🔍 Usage Tips
 
@@ -120,24 +125,23 @@ Each URL pattern can have a custom category label. Examples:
 
 ### Searching
 1. Use the search box in the dashboard
-2. Search across titles, URLs, and content
-3. Results ranked by relevance
+2. Titles and URLs are matched fuzzily; page content is matched when every word appears
+3. Results ranked by relevance, then by most recent visit
 
 ### Exporting Data
-Currently manual - copy from the dashboard view. Future versions will support:
-- CSV export
-- Markdown format for easy pasting into reports
+Click **📋 Copy as Markdown** in the weekly view to copy the shown week, grouped by day and category, ready to paste into a report.
 
 ## 🛡️ Privacy & Security
 
 - **100% Local**: No data is ever transmitted to external servers
 - **No Analytics**: No tracking or telemetry included
-- **No Permissions**: Only accesses sites you explicitly configure
+- **Minimal Permissions**: `storage`, `alarms` and `favicon`, plus access to HTTPS pages to record visits
 - **Open Source**: All code is available for inspection
 
 ## 🔜 Roadmap
 
-- [ ] Data export features (CSV, Markdown, JSON)
+- [x] Markdown export of the weekly view
+- [ ] Data export features (CSV, JSON)
 - [ ] Enhanced filtering and tags
 - [ ] Keyboard shortcuts
 - [ ] Data backup/restore functionality
@@ -155,12 +159,12 @@ Contributions are welcome! Please:
 
 ### Development Commands
 ```bash
-npm run dev      # Start development build with watch
-npm run build    # Build for production
-npm run clean    # Clean build artifacts
-npm run lint     # Run Biome linter
-npm run test     # Run tests
-npm run coverage # Run tests with coverage
+npm run dev        # Start Vite dev server
+npm run build      # Build for production (outputs to dist/)
+npm run lint       # Run Biome check with autofix
+npm run typecheck  # Type check with tsc
+npm run test       # Run tests in watch mode
+npm run check      # Lint, type check, test and build (same as CI)
 ```
 
 ## 📝 License
