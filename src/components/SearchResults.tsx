@@ -1,15 +1,15 @@
-import type { FuseResult } from 'fuse.js';
 import type { FunctionalComponent } from 'preact';
-import type { Entry } from '../types/dashboard-types';
+import { isIgnoredCategory } from '../utils/categorization';
 import {
   formatDateTime,
   getCategoryIcon,
   getDomain,
   getFaviconUrl
 } from '../utils/dashboard-utils';
+import type { SearchResult } from '../utils/search';
 
 interface SearchResultsProps {
-  results: FuseResult<Entry>[];
+  results: SearchResult[];
 }
 
 export const SearchResults: FunctionalComponent<SearchResultsProps> = ({ results }) => {
@@ -20,7 +20,7 @@ export const SearchResults: FunctionalComponent<SearchResultsProps> = ({ results
       <h2>🔍 Search Results ({results.length} items)</h2>
       <div class="search-list">
         {results.map((res) => {
-          const isIgnored = res.item.category.toLowerCase().includes('ignored');
+          const isIgnored = isIgnoredCategory(res.item.category);
           return (
             <a
               key={res.item.url}

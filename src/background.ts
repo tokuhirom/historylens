@@ -2,7 +2,8 @@ import { DEFAULT_CONFIG } from './config/default';
 import { loadDomainConfig, loadStoredDomainConfig, saveDomainConfig } from './config/storage';
 import { openDatabase } from './db';
 import type { ActivityEntry, BackgroundMessage, DomainConfig, LogActivityResponse } from './types';
-import { categorizePage } from './utils/categorization';
+import { categorizePage, isShortLivedCategory, shouldStoreBodyText } from './utils/categorization';
+import { RecordingSuppressor } from './utils/suppress';
 
 console.log('✅ background.ts loaded');
 
@@ -35,11 +36,11 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   }
 });
 
-// 🚫 Map and threshold for suppress-recording
-const suppressMap = new Map<string, number>();
+// Suppress recording of pages opened from the dashboard
 const SUPPRESS_DURATION_MS = 5000;
+const suppressor = new RecordingSuppressor(SUPPRESS_DURATION_MS);
 
-// Cleanup old unmatched entries after 7 days
+// Cleanup old unknown and ignored entries after 7 days
 async function cleanupOldEntries() {
   const db = await openDatabase();
   const tx = db.transaction('activity', 'readwrite');
@@ -58,10 +59,10 @@ async function cleanupOldEntries() {
     if (!cursor) return;
 
     const entry = cursor.value;
-    // Delete entries with category='unknown' that are older than 7 days
-    if (entry.category === 'unknown') {
+    // Delete unknown and ignored entries that are older than 7 days
+    if (isShortLivedCategory(entry.category)) {
       cursor.delete();
-      console.log(`🗑️ Deleted old unknown entry: ${entry.url}`);
+      console.log(`🗑️ Deleted old ${entry.category} entry: ${entry.url}`);
     }
     cursor.continue();
   };
@@ -101,7 +102,9 @@ async function recategorizeAllEntries() {
 
     for (const entry of toUpdate) {
       const { category } = categorizePage(entry.url, config);
-      store.put({ ...entry, category });
+      // Drop stored body text when an entry becomes unknown or ignored
+      const bodyText = shouldStoreBodyText(category) ? entry.bodyText : '';
+      store.put({ ...entry, category, bodyText });
     }
   });
 
@@ -142,7 +145,7 @@ chrome.runtime.onMessage.addListener(
   ): boolean => {
     // ✅ Suppress recording when opened from history
     if (message.type === 'suppress-recording') {
-      suppressMap.set(message.url, Date.now());
+      suppressor.suppress(message.url);
       console.log('🛑 suppress-recording set for', message.url);
       sendResponse({ status: 'ok' });
       return true;
@@ -164,8 +167,7 @@ chrome.runtime.onMessage.addListener(
 
     if (message.type === 'log-activity') {
       const url = message.entry.url;
-      const suppressTime = suppressMap.get(url);
-      if (suppressTime && Date.now() - suppressTime < SUPPRESS_DURATION_MS) {
+      if (suppressor.isSuppressed(url)) {
         console.log('🚫 suppressed recording for', url);
         sendResponse({ status: 'skipped' });
         return true;
@@ -184,7 +186,9 @@ chrome.runtime.onMessage.addListener(
             url: message.entry.url,
             title: message.entry.title,
             category: message.entry.category,
-            bodyText: message.entry.bodyText || '',
+            bodyText: shouldStoreBodyText(message.entry.category)
+              ? message.entry.bodyText || ''
+              : '',
             firstSeenAt: existing?.firstSeenAt ?? now,
             updatedAt: now
           };

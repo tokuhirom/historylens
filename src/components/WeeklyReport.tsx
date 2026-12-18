@@ -4,6 +4,8 @@ import type { FunctionalComponent } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { openDatabase } from '../db';
 import type { Entry, GroupedEntries } from '../types/dashboard-types';
+import { isIgnoredCategory, isUnknownCategory, UNKNOWN_CATEGORY } from '../utils/categorization';
+import { formatWeekAsMarkdown } from '../utils/markdown-report';
 import { DaySection } from './DaySection';
 import { UnknownEntries } from './UnknownEntries';
 
@@ -16,7 +18,6 @@ function groupEntriesByDate(
   for (const entry of entries) {
     const ts = new Date(entry.updatedAt);
     const dateStr = format(ts, 'yyyy-MM-dd');
-    console.log(`Grouping entry: ${entry.title} (${entry.updatedAt} -> ${dateStr})`);
     if (!dateMap[dateStr]) dateMap[dateStr] = [];
     dateMap[dateStr].push(entry);
   }
@@ -74,15 +75,14 @@ export const WeeklyReport: FunctionalComponent = () => {
 
     // Separate known and unknown entries (exclude ignored entries from weekly view)
     const knownEntries = allEntries.filter(
-      (entry: Entry) =>
-        entry.category !== 'unknown' && !entry.category.toLowerCase().includes('ignored')
+      (entry: Entry) => !isUnknownCategory(entry.category) && !isIgnoredCategory(entry.category)
     );
 
     const results = groupEntriesByDate(knownEntries, weekStart);
     setLogsByDay(results);
 
     // Get all unknown entries (not just this week)
-    const allUnknownReq = store.index('category').getAll('unknown');
+    const allUnknownReq = store.index('category').getAll(UNKNOWN_CATEGORY);
     const allUnknown = await new Promise<Entry[]>((resolve) => {
       allUnknownReq.onsuccess = () => resolve(allUnknownReq.result);
     });
@@ -92,6 +92,24 @@ export const WeeklyReport: FunctionalComponent = () => {
   useEffect(() => {
     fetchLogs();
   }, [weekOffset]);
+
+  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'error'>('idle');
+
+  // Only days up to today are shown, so only those are exported
+  const visibleDays = logsByDay.filter(
+    ({ dateStr }) => dateStr <= format(new Date(), 'yyyy-MM-dd')
+  );
+
+  const handleCopyMarkdown = async () => {
+    try {
+      await navigator.clipboard.writeText(formatWeekAsMarkdown(visibleDays));
+      setCopyStatus('copied');
+    } catch (error) {
+      console.error('Failed to copy Markdown:', error);
+      setCopyStatus('error');
+    }
+    setTimeout(() => setCopyStatus('idle'), 2000);
+  };
 
   const handleCategorized = () => {
     // Refresh the logs after categorization
@@ -111,13 +129,18 @@ export const WeeklyReport: FunctionalComponent = () => {
         >
           Next Week →
         </button>
+        <button type="button" class="copy-markdown-button" onClick={handleCopyMarkdown}>
+          {copyStatus === 'copied'
+            ? '✅ Copied'
+            : copyStatus === 'error'
+              ? '❌ Copy failed'
+              : '📋 Copy as Markdown'}
+        </button>
       </div>
       <div id="weeklyLogs">
-        {logsByDay
-          .filter(({ dateStr }) => dateStr <= format(new Date(), 'yyyy-MM-dd'))
-          .map(({ dateStr, weekday, grouped }) => (
-            <DaySection key={dateStr} dateStr={dateStr} weekday={weekday} grouped={grouped} />
-          ))}
+        {visibleDays.map(({ dateStr, weekday, grouped }) => (
+          <DaySection key={dateStr} dateStr={dateStr} weekday={weekday} grouped={grouped} />
+        ))}
       </div>
       {unknownEntries.length > 0 && (
         <UnknownEntries entries={unknownEntries} onCategorized={handleCategorized} />

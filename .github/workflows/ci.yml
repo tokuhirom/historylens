@@ -9,7 +9,8 @@ permissions:
   contents: read
 
 jobs:
-  check:
+  # The job id must stay "biome": the main branch ruleset requires a check with this name
+  biome:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
