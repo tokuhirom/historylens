@@ -17,7 +17,6 @@ function groupEntriesByDate(
   for (const entry of entries) {
     const ts = new Date(entry.updatedAt);
     const dateStr = format(ts, 'yyyy-MM-dd');
-    console.log(`Grouping entry: ${entry.title} (${entry.updatedAt} -> ${dateStr})`);
     if (!dateMap[dateStr]) dateMap[dateStr] = [];
     dateMap[dateStr].push(entry);
   }
