@@ -5,6 +5,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { openDatabase } from '../db';
 import type { Entry, GroupedEntries } from '../types/dashboard-types';
 import { isIgnoredCategory, isUnknownCategory, UNKNOWN_CATEGORY } from '../utils/categorization';
+import { formatWeekAsMarkdown } from '../utils/markdown-report';
 import { DaySection } from './DaySection';
 import { UnknownEntries } from './UnknownEntries';
 
@@ -92,6 +93,24 @@ export const WeeklyReport: FunctionalComponent = () => {
     fetchLogs();
   }, [weekOffset]);
 
+  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'error'>('idle');
+
+  // Only days up to today are shown, so only those are exported
+  const visibleDays = logsByDay.filter(
+    ({ dateStr }) => dateStr <= format(new Date(), 'yyyy-MM-dd')
+  );
+
+  const handleCopyMarkdown = async () => {
+    try {
+      await navigator.clipboard.writeText(formatWeekAsMarkdown(visibleDays));
+      setCopyStatus('copied');
+    } catch (error) {
+      console.error('Failed to copy Markdown:', error);
+      setCopyStatus('error');
+    }
+    setTimeout(() => setCopyStatus('idle'), 2000);
+  };
+
   const handleCategorized = () => {
     // Refresh the logs after categorization
     fetchLogs();
@@ -110,13 +129,18 @@ export const WeeklyReport: FunctionalComponent = () => {
         >
           Next Week →
         </button>
+        <button type="button" class="copy-markdown-button" onClick={handleCopyMarkdown}>
+          {copyStatus === 'copied'
+            ? '✅ Copied'
+            : copyStatus === 'error'
+              ? '❌ Copy failed'
+              : '📋 Copy as Markdown'}
+        </button>
       </div>
       <div id="weeklyLogs">
-        {logsByDay
-          .filter(({ dateStr }) => dateStr <= format(new Date(), 'yyyy-MM-dd'))
-          .map(({ dateStr, weekday, grouped }) => (
-            <DaySection key={dateStr} dateStr={dateStr} weekday={weekday} grouped={grouped} />
-          ))}
+        {visibleDays.map(({ dateStr, weekday, grouped }) => (
+          <DaySection key={dateStr} dateStr={dateStr} weekday={weekday} grouped={grouped} />
+        ))}
       </div>
       {unknownEntries.length > 0 && (
         <UnknownEntries entries={unknownEntries} onCategorized={handleCategorized} />
