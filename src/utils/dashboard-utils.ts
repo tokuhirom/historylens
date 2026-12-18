@@ -25,12 +25,16 @@ export const getCategoryIcon = (category: string) => {
   return '📄';
 };
 
-export const getFaviconUrl = (url: string) => {
+// Use Chrome's built-in favicon cache (requires the "favicon" permission) so that
+// visited domains are never sent to a third-party favicon service.
+export const getFaviconUrl = (url: string, size = 32) => {
   try {
-    const domain = new URL(url).hostname;
-    // Using DuckDuckGo's favicon service as it's more reliable and doesn't require API keys
-    return `https://icons.duckduckgo.com/ip3/${domain}.ico`;
+    new URL(url);
   } catch {
     return null;
   }
+  const faviconUrl = new URL(chrome.runtime.getURL('/_favicon/'));
+  faviconUrl.searchParams.set('pageUrl', url);
+  faviconUrl.searchParams.set('size', String(size));
+  return faviconUrl.toString();
 };

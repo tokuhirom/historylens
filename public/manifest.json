@@ -3,7 +3,7 @@
   "name": "HistoryLens",
   "version": "0.1",
   "description": "Smart browsing history manager with automatic categorization and insights.",
-  "permissions": ["storage", "scripting", "tabs", "alarms"],
+  "permissions": ["storage", "alarms", "favicon"],
   "action": {
     "default_icon": {
       "16": "icons/icon16.png",
