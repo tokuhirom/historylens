@@ -1,4 +1,4 @@
-import Fuse from 'fuse.js';
+import Fuse, { type FuseResult } from 'fuse.js';
 import { type FunctionalComponent, render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { RawLogs } from './components/RawLogs';
@@ -9,7 +9,7 @@ import type { Entry } from './types/dashboard-types';
 
 const Dashboard: FunctionalComponent = () => {
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<Fuse.FuseResult<Entry>[]>([]);
+  const [searchResults, setSearchResults] = useState<FuseResult<Entry>[]>([]);
   const [activeTab, setActiveTab] = useState<'weekly' | 'raw'>('weekly');
   const [isRecategorizing, setIsRecategorizing] = useState(false);
 
@@ -70,9 +70,7 @@ const Dashboard: FunctionalComponent = () => {
             type="search"
             placeholder="Search keywords..."
             value={searchQuery}
-            onInput={(e: JSX.TargetEvent<HTMLInputElement>) =>
-              setSearchQuery(e.currentTarget.value)
-            }
+            onInput={(e) => setSearchQuery((e.currentTarget as HTMLInputElement).value)}
           />
           <button
             type="button"
