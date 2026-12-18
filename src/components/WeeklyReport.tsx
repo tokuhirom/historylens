@@ -4,6 +4,7 @@ import type { FunctionalComponent } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { openDatabase } from '../db';
 import type { Entry, GroupedEntries } from '../types/dashboard-types';
+import { isIgnoredCategory, isUnknownCategory, UNKNOWN_CATEGORY } from '../utils/categorization';
 import { DaySection } from './DaySection';
 import { UnknownEntries } from './UnknownEntries';
 
@@ -74,15 +75,14 @@ export const WeeklyReport: FunctionalComponent = () => {
 
     // Separate known and unknown entries (exclude ignored entries from weekly view)
     const knownEntries = allEntries.filter(
-      (entry: Entry) =>
-        entry.category !== 'unknown' && !entry.category.toLowerCase().includes('ignored')
+      (entry: Entry) => !isUnknownCategory(entry.category) && !isIgnoredCategory(entry.category)
     );
 
     const results = groupEntriesByDate(knownEntries, weekStart);
     setLogsByDay(results);
 
     // Get all unknown entries (not just this week)
-    const allUnknownReq = store.index('category').getAll('unknown');
+    const allUnknownReq = store.index('category').getAll(UNKNOWN_CATEGORY);
     const allUnknown = await new Promise<Entry[]>((resolve) => {
       allUnknownReq.onsuccess = () => resolve(allUnknownReq.result);
     });

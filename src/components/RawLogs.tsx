@@ -2,6 +2,7 @@ import type { FunctionalComponent } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { openDatabase } from '../db';
 import type { Entry } from '../types/dashboard-types';
+import { isIgnoredCategory, isUnknownCategory } from '../utils/categorization';
 import {
   formatDateTime,
   getCategoryIcon,
@@ -77,8 +78,8 @@ export const RawLogs: FunctionalComponent = () => {
       <h2>All Browsing History</h2>
       <div class="log-list">
         {logs.map((entry) => {
-          const isUnknown = entry.category === 'unknown';
-          const isIgnored = entry.category.toLowerCase().includes('ignored');
+          const isUnknown = isUnknownCategory(entry.category);
+          const isIgnored = isIgnoredCategory(entry.category);
 
           if (isUnknown) {
             return (

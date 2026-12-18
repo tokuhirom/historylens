@@ -1,5 +1,26 @@
 import type { DomainConfig } from '../types';
 
+export const UNKNOWN_CATEGORY = 'unknown';
+
+// Categories whose label contains "ignored" (e.g. "🚫 Ignored") mark pages the user does not care about
+export function isIgnoredCategory(category: string): boolean {
+  return category.toLowerCase().includes('ignored');
+}
+
+export function isUnknownCategory(category: string): boolean {
+  return category === UNKNOWN_CATEGORY;
+}
+
+// Body text is only kept for pages that matched a real (non-ignored) category
+export function shouldStoreBodyText(category: string): boolean {
+  return !isUnknownCategory(category) && !isIgnoredCategory(category);
+}
+
+// Unknown and ignored entries are only kept for a short period
+export function isShortLivedCategory(category: string): boolean {
+  return isUnknownCategory(category) || isIgnoredCategory(category);
+}
+
 interface CategorizedPage {
   category: string;
   normalizedUrl: string;
@@ -45,5 +66,5 @@ export function categorizePage(url: string, config: DomainConfig): CategorizedPa
     }
   }
 
-  return { category: 'unknown', normalizedUrl };
+  return { category: UNKNOWN_CATEGORY, normalizedUrl };
 }

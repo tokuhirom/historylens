@@ -1,6 +1,6 @@
 import { loadDomainConfig } from './config/storage';
 import type { ActivityEntry, LogActivityMessage, LogActivityResponse } from './types';
-import { categorizePage } from './utils/categorization';
+import { categorizePage, shouldStoreBodyText } from './utils/categorization';
 import { isSameDocument, resolvePageUrl } from './utils/page-url';
 
 // How often to check for client-side (SPA) navigation
@@ -49,6 +49,12 @@ async function resolveTitle(url: string): Promise<string> {
   return title;
 }
 
+// innerText is intentional: it returns only the rendered (visible) text.
+function getVisibleBodyText(): string {
+  // biome-ignore lint/performance/useDomNodeTextContent: visible text is what we want to index
+  return document.body?.innerText?.slice(0, 100000) || '';
+}
+
 // Record the current page activity
 async function recordPageActivity(isInitialLoad: boolean) {
   const canonicalHref = getCanonicalHref();
@@ -64,11 +70,9 @@ async function recordPageActivity(isInitialLoad: boolean) {
 
   const title = await resolveTitle(currentUrl);
 
-  // For matched patterns, include full body text
-  // For unknown categories, only include basic info to save space
-  // innerText is intentional: it returns only the rendered (visible) text.
-  // biome-ignore lint/performance/useDomNodeTextContent: visible text is what we want to index
-  const bodyText = category !== 'unknown' ? document.body?.innerText?.slice(0, 100000) || '' : '';
+  // Only matched (non-ignored) pages keep their body text; unknown and ignored
+  // pages are stored with basic info only to save space and protect privacy
+  const bodyText = shouldStoreBodyText(category) ? getVisibleBodyText() : '';
 
   const entry: ActivityEntry = {
     title,
