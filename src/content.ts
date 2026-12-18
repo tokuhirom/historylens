@@ -1,6 +1,7 @@
 import { loadDomainConfig } from './config/storage';
 import type { ActivityEntry, LogActivityMessage, LogActivityResponse } from './types';
 import { categorizePage, shouldStoreBodyText } from './utils/categorization';
+import { isSameSiteUrl } from './utils/origin';
 import { isSameDocument, resolvePageUrl } from './utils/page-url';
 
 // How often to check for client-side (SPA) navigation
@@ -15,7 +16,10 @@ let pendingRecordTimer: ReturnType<typeof setTimeout> | undefined;
 
 function getCanonicalHref(): string | undefined {
   const canonicalLink = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-  return canonicalLink?.href || undefined;
+  const href = canonicalLink?.href;
+  // Ignore canonical links that point to another site or a non-web scheme;
+  // the background script would reject such an entry anyway
+  return href && isSameSiteUrl(href, location.href) ? href : undefined;
 }
 
 function isTwitterHost(url: string): boolean {
