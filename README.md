@@ -136,6 +136,8 @@ Click **📋 Copy as Markdown** in the weekly view to copy the shown week, group
 - **100% Local**: No data is ever transmitted to external servers
 - **No Analytics**: No tracking or telemetry included
 - **Minimal Permissions**: `storage`, `alarms` and `favicon`, plus access to HTTPS pages to record visits
+- **Excluded Sites**: Mail, banking, payment and sign-in sites are never recorded (no URL, title or text). Edit the list on the options page
+- **No Secrets in URLs**: Tokens, OAuth codes and signatures are removed from URLs before they are stored
 - **Open Source**: All code is available for inspection
 
 ## 🔜 Roadmap
