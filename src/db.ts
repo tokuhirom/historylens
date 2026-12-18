@@ -1,9 +1,17 @@
-export async function openDatabase(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const req: IDBOpenDBRequest = indexedDB.open('HistoryLensDB', 7);
+const DB_NAME = 'HistoryLensDB';
+const DB_VERSION = 7;
 
-    req.onupgradeneeded = (e: IDBVersionChangeEvent) => {
-      const db = (e.target as IDBOpenDBRequest).result;
+// A single shared connection per context (service worker or extension page).
+// Opening a new connection for every operation leaks connections because they
+// were never closed.
+let dbPromise: Promise<IDBDatabase> | null = null;
+
+function open(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req: IDBOpenDBRequest = indexedDB.open(DB_NAME, DB_VERSION);
+
+    req.onupgradeneeded = () => {
+      const db = req.result;
 
       // Create activity store for new installations
       if (!db.objectStoreNames.contains('activity')) {
@@ -13,14 +21,30 @@ export async function openDatabase(): Promise<IDBDatabase> {
       }
     };
 
-    req.onsuccess = (e: Event) => {
-      const db = (e.target as IDBOpenDBRequest).result;
+    req.onsuccess = () => {
+      const db = req.result;
+      // Let a newer version of the extension upgrade the database
+      db.onversionchange = () => {
+        db.close();
+        dbPromise = null;
+      };
+      // The browser may close the connection (e.g. when storage is cleared)
+      db.onclose = () => {
+        dbPromise = null;
+      };
       resolve(db);
     };
 
-    req.onerror = (e: Event) => {
-      const error = (e.target as IDBOpenDBRequest).error;
-      reject(error);
-    };
+    req.onerror = () => reject(req.error);
   });
+}
+
+export function openDatabase(): Promise<IDBDatabase> {
+  if (!dbPromise) {
+    dbPromise = open().catch((error) => {
+      dbPromise = null;
+      throw error;
+    });
+  }
+  return dbPromise;
 }
