@@ -33,4 +33,30 @@ describe('normalizeUrl', () => {
   test('returns invalid URLs unchanged', () => {
     expect(normalizeUrl('not a url')).toBe('not a url');
   });
+
+  test('removes credentials and one-time secrets from the query', () => {
+    expect(
+      normalizeUrl('https://app.example.com/callback?code=abc&state=xyz&access_token=t&page=2')
+    ).toBe('https://app.example.com/callback?page=2');
+    expect(normalizeUrl('https://example.com/reset?reset_token=s3cret')).toBe(
+      'https://example.com/reset'
+    );
+    expect(
+      normalizeUrl(
+        'https://bucket.s3.amazonaws.com/f.pdf?X-Amz-Credential=c&X-Amz-Signature=s&X-Amz-Date=d'
+      )
+    ).toBe('https://bucket.s3.amazonaws.com/f.pdf?X-Amz-Date=d');
+  });
+
+  test('drops a fragment that carries a token', () => {
+    expect(normalizeUrl('https://app.example.com/cb#access_token=t&token_type=bearer')).toBe(
+      'https://app.example.com/cb'
+    );
+  });
+
+  test('keeps ordinary query parameters', () => {
+    expect(normalizeUrl('https://example.com/search?q=tokens&page=1')).toBe(
+      'https://example.com/search?q=tokens&page=1'
+    );
+  });
 });
