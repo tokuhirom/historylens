@@ -17,6 +17,7 @@ npm run lint:check  # Biome lint + format check (no writes)
 npm run lint        # Biome check with autofix
 npm run typecheck   # TypeScript type check (tsc --noEmit)
 npm run test:run    # Run Vitest once
+npm run test:e2e    # Build, then run Playwright E2E tests with the extension loaded in Chromium
 npm run check       # All of the above + build (same as CI)
 ```
 Biome also runs on staged files via the Husky pre-commit hook (lint-staged).
@@ -73,6 +74,7 @@ Uses IndexedDB with the following structure:
 - Confluence edit URLs are automatically normalized to view URLs
 - The project uses TypeScript with strict mode enabled
 - Tests use Vitest with happy-dom; the Chrome API mock lives in `src/test/setup.ts`
+- E2E tests (`e2e/`) use Playwright: each test launches Chromium with `dist/` loaded as an extension, serves fake HTTPS sites from memory via `context.route` (no network), and reads IndexedDB through the service worker. Run `npx playwright install chromium` once; set `HISTORYLENS_E2E_CHROMIUM` to use another Chromium binary
 - Build output goes to `dist/` directory which is gitignored
 
 ## Code Style Rules

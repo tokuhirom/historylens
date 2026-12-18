@@ -1,50 +1,53 @@
 {
-    "name": "historylens-extension",
-    "version": "0.1.0",
-    "description": "Smart browsing history manager Chrome extension",
-    "scripts": {
-        "dev": "vite",
-        "build": "vite build && vite build --config vite.config.content.js",
-        "preview": "vite preview",
-        "prepare": "husky",
-        "lint": "biome check --write src/",
-        "lint:check": "biome check src/",
-        "format": "biome format --write src/",
-        "format:check": "biome format src/",
-        "test": "vitest",
-        "test:ui": "vitest --ui",
-        "test:run": "vitest run",
-        "typecheck": "tsc --noEmit",
-        "check": "npm run lint:check && npm run typecheck && npm run test:run && npm run build"
-    },
-    "keywords": [
-        "chrome-extension",
-        "vite",
-        "indexeddb",
-        "manifest-v3"
-    ],
-    "author": "tokuhirom",
-    "license": "MIT",
-    "devDependencies": {
-        "@biomejs/biome": "^2.6.11",
-        "@preact/preset-vite": "^2.10.1",
-        "@types/chrome": "^0.3.10",
-        "@vitest/ui": "^4.1.12",
-        "happy-dom": "^21.0.4",
-        "husky": "^9.1.7",
-        "lint-staged": "^17.0.0",
-        "typescript": "^7.0.0",
-        "vite": "^8.4.4",
-        "vite-plugin-static-copy": "^4.0.0",
-        "vitest": "^4.1.12"
-    },
-    "dependencies": {
-        "date-fns": "^4.1.0",
-        "fuse.js": "^7.1.0",
-        "preact": "^10.26.9"
-    },
-    "lint-staged": {
-        "*.{js,ts,jsx,tsx,json,html}": "biome check --write"
-    },
-    "type": "module"
+  "name": "historylens-extension",
+  "version": "0.1.0",
+  "description": "Smart browsing history manager Chrome extension",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && vite build --config vite.config.content.js",
+    "preview": "vite preview",
+    "prepare": "husky",
+    "lint": "biome check --write src/ e2e/ playwright.config.ts",
+    "lint:check": "biome check src/ e2e/ playwright.config.ts",
+    "format": "biome format --write src/ e2e/ playwright.config.ts",
+    "format:check": "biome format src/ e2e/ playwright.config.ts",
+    "test": "vitest",
+    "test:ui": "vitest --ui",
+    "test:run": "vitest run",
+    "test:e2e": "npm run build && playwright test",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p e2e",
+    "check": "npm run lint:check && npm run typecheck && npm run test:run && npm run build"
+  },
+  "keywords": [
+    "chrome-extension",
+    "vite",
+    "indexeddb",
+    "manifest-v3"
+  ],
+  "author": "tokuhirom",
+  "license": "MIT",
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@playwright/test": "^1.66.1",
+    "@preact/preset-vite": "^2.10.1",
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^24.19.5",
+    "@vitest/ui": "^4.1.12",
+    "happy-dom": "^21.0.4",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.0.0",
+    "typescript": "^7.0.0",
+    "vite": "^8.4.4",
+    "vite-plugin-static-copy": "^4.0.0",
+    "vitest": "^4.1.12"
+  },
+  "dependencies": {
+    "date-fns": "^4.1.0",
+    "fuse.js": "^7.1.0",
+    "preact": "^10.26.9"
+  },
+  "lint-staged": {
+    "*.{js,ts,jsx,tsx,json,html}": "biome check --write"
+  },
+  "type": "module"
 }
