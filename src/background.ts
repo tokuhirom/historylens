@@ -3,6 +3,7 @@ import { loadDomainConfig, loadStoredDomainConfig, saveDomainConfig } from './co
 import { openDatabase } from './db';
 import type { ActivityEntry, BackgroundMessage, DomainConfig, LogActivityResponse } from './types';
 import { categorizePage, isShortLivedCategory, shouldStoreBodyText } from './utils/categorization';
+import { isFromExtensionPage, sanitizeLogActivityEntry } from './utils/message-validation';
 import { RecordingSuppressor } from './utils/suppress';
 
 console.log('✅ background.ts loaded');
@@ -136,23 +137,74 @@ chrome.runtime.onStartup.addListener(async () => {
   cleanupOldEntries();
 });
 
+// Store a page visit reported by the content script
+async function logActivity(
+  pageEntry: Pick<ActivityEntry, 'url' | 'title' | 'bodyText'>
+): Promise<LogActivityResponse> {
+  // Categorize here instead of trusting the category sent by the page
+  const config = await loadDomainConfig();
+  const { category, normalizedUrl } = categorizePage(pageEntry.url, config);
+  const db = await openDatabase();
+
+  return new Promise((resolve) => {
+    const tx = db.transaction('activity', 'readwrite');
+    const store = tx.objectStore('activity');
+    const now = new Date().toISOString();
+
+    // Read existing entry first to preserve firstSeenAt on re-visits
+    const getReq = store.get(normalizedUrl);
+    getReq.onsuccess = () => {
+      const existing: ActivityEntry | undefined = getReq.result;
+      const entry: ActivityEntry = {
+        url: normalizedUrl,
+        title: pageEntry.title,
+        category,
+        bodyText: shouldStoreBodyText(category) ? pageEntry.bodyText || '' : '',
+        firstSeenAt: existing?.firstSeenAt ?? now,
+        updatedAt: now
+      };
+
+      const putReq = store.put(entry);
+      putReq.onsuccess = () => resolve({ status: 'ok' });
+      putReq.onerror = () => resolve({ status: 'error', error: String(putReq.error) });
+    };
+    getReq.onerror = () => resolve({ status: 'error', error: String(getReq.error) });
+  });
+}
+
 // Message listener
 chrome.runtime.onMessage.addListener(
   (
     message: BackgroundMessage,
-    _sender,
+    sender,
     sendResponse: (response: LogActivityResponse) => void
   ): boolean => {
+    if (typeof message !== 'object' || message === null) return false;
+
+    // Control messages are only accepted from the extension's own pages
+    const fromExtensionPage = isFromExtensionPage(
+      sender,
+      chrome.runtime.id,
+      chrome.runtime.getURL('')
+    );
+
     // ✅ Suppress recording when opened from history
     if (message.type === 'suppress-recording') {
+      if (!fromExtensionPage || typeof message.url !== 'string') {
+        sendResponse({ status: 'error', error: 'rejected' });
+        return false;
+      }
       suppressor.suppress(message.url);
-      console.log('🛑 suppress-recording set for', message.url);
       sendResponse({ status: 'ok' });
-      return true;
+      return false;
     }
 
     // Recategorize all entries
     if (message.type === 'recategorize-all') {
+      if (!fromExtensionPage) {
+        sendResponse({ status: 'error', error: 'rejected' });
+        return false;
+      }
       console.log('🔄 Recategorizing all entries...');
       recategorizeAllEntries()
         .then(() => {
@@ -166,48 +218,22 @@ chrome.runtime.onMessage.addListener(
     }
 
     if (message.type === 'log-activity') {
-      const url = message.entry.url;
-      if (suppressor.isSuppressed(url)) {
-        console.log('🚫 suppressed recording for', url);
-        sendResponse({ status: 'skipped' });
-        return true;
+      const pageEntry = sanitizeLogActivityEntry(message.entry, sender, chrome.runtime.id);
+      if (!pageEntry) {
+        console.warn('Rejected log-activity message from', sender.url);
+        sendResponse({ status: 'error', error: 'rejected' });
+        return false;
       }
 
-      openDatabase().then((db) => {
-        const tx = db.transaction('activity', 'readwrite');
-        const store = tx.objectStore('activity');
-        const now = new Date().toISOString();
+      if (suppressor.isSuppressed(pageEntry.url)) {
+        console.log('🚫 suppressed recording for', pageEntry.url);
+        sendResponse({ status: 'skipped' });
+        return false;
+      }
 
-        // Read existing entry first to preserve firstSeenAt on re-visits
-        const getReq = store.get(message.entry.url);
-        getReq.onsuccess = () => {
-          const existing: ActivityEntry | undefined = getReq.result;
-          const entry: ActivityEntry = {
-            url: message.entry.url,
-            title: message.entry.title,
-            category: message.entry.category,
-            bodyText: shouldStoreBodyText(message.entry.category)
-              ? message.entry.bodyText || ''
-              : '',
-            firstSeenAt: existing?.firstSeenAt ?? now,
-            updatedAt: now
-          };
-
-          const putReq = store.put(entry);
-          putReq.onsuccess = () => {
-            sendResponse({ status: 'ok' });
-          };
-          putReq.onerror = (e: Event) => {
-            const error = (e.target as IDBRequest).error;
-            sendResponse({ status: 'error', error });
-          };
-        };
-        getReq.onerror = (e: Event) => {
-          const error = (e.target as IDBRequest).error;
-          sendResponse({ status: 'error', error });
-        };
-      });
-
+      logActivity(pageEntry)
+        .then(sendResponse)
+        .catch((error) => sendResponse({ status: 'error', error: String(error) }));
       return true;
     }
 
