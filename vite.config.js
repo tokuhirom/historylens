@@ -21,11 +21,12 @@ export default defineConfig({
   plugins: [
     preact(),
     viteStaticCopy({
+      // manifest.json and icons are copied from public/ by Vite itself.
+      // Since vite-plugin-static-copy v4 the source directory structure is kept,
+      // so strip it to put the HTML pages at the root where the manifest expects them.
       targets: [
-        { src: 'src/dashboard.html', dest: '.' },
-        { src: 'src/options.html', dest: '.' },
-        { src: 'public/manifest.json', dest: '.' },
-        { src: 'public/icons', dest: 'icons' }
+        { src: 'src/dashboard.html', dest: '.', rename: { stripBase: true } },
+        { src: 'src/options.html', dest: '.', rename: { stripBase: true } }
       ]
     })
   ]
