@@ -81,21 +81,12 @@ async function recordPageActivity(isInitialLoad: boolean) {
     bodyText
   };
 
-  console.log('📄 Recording entry:', {
-    url: entry.url,
-    title: entry.title,
-    category: entry.category
-  });
-
   chrome.runtime.sendMessage<LogActivityMessage, LogActivityResponse>(
     { type: 'log-activity', entry },
     (res) => {
-      if (res?.status === 'ok') {
-        console.log('✅ Sent to background successfully');
-      } else if (res?.status === 'skipped') {
-        console.log('🚫 Suppressed by background');
-      } else {
-        console.error('❌ Failed to save in background', res);
+      // Content scripts log into every page's console, so only report failures
+      if (res?.status !== 'ok' && res?.status !== 'skipped') {
+        console.error('[HistoryLens] Failed to save activity', res);
       }
     }
   );

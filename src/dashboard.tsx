@@ -47,11 +47,8 @@ const Dashboard: FunctionalComponent = () => {
 
     setIsRecategorizing(true);
     try {
-      // Send message to background to recategorize all entries
+      // The background responds once recategorization has finished
       await chrome.runtime.sendMessage({ type: 'recategorize-all' });
-
-      // Wait a bit for processing
-      await new Promise((resolve) => setTimeout(resolve, 2000));
 
       // Reload the page to show updated data
       window.location.reload();

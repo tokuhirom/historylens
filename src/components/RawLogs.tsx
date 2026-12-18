@@ -17,60 +17,62 @@ export const RawLogs: FunctionalComponent = () => {
   const [categorizeUrl, setCategorizeUrl] = useState<string | null>(null);
   const ITEMS_PER_PAGE = 50;
 
+  // Incremented to force a reload of the current page
+  const [reloadKey, setReloadKey] = useState(0);
+
   useEffect(() => {
+    let cancelled = false;
+
     async function fetchRawLogs() {
       try {
-        console.log('Opening database...');
         const db = await openDatabase();
-        console.log('Database opened, creating transaction...');
-        const tx = db.transaction('activity', 'readonly');
-        const store = tx.objectStore('activity');
+        const index = db
+          .transaction('activity', 'readonly')
+          .objectStore('activity')
+          .index('updatedAt');
 
-        // First, let's count total entries
-        const countReq = store.count();
-        countReq.onsuccess = () => {
-          console.log(`Total entries in activity table: ${countReq.result}`);
-        };
-
-        const index = store.index('updatedAt');
-        console.log('Transaction created, opening cursor...');
-
-        // Get all entries in reverse chronological order
-        const req = index.openCursor(null, 'prev');
-        const entries: Entry[] = [];
-        let count = 0;
-        console.log(`Fetching logs for page ${page}...`);
-
-        req.onsuccess = (event) => {
-          const cursor = (event.target as IDBRequest).result;
-          if (cursor && count < (page + 1) * ITEMS_PER_PAGE) {
-            if (count >= page * ITEMS_PER_PAGE) {
-              console.log('Adding entry:', cursor.value);
-              entries.push(cursor.value);
+        // Walk the entries in reverse chronological order, skipping earlier pages
+        const entries = await new Promise<Entry[]>((resolve, reject) => {
+          const result: Entry[] = [];
+          let skipped = page === 0;
+          const req = index.openCursor(null, 'prev');
+          req.onsuccess = () => {
+            const cursor = req.result;
+            if (!cursor) {
+              resolve(result);
+              return;
             }
-            count++;
+            if (!skipped) {
+              skipped = true;
+              cursor.advance(page * ITEMS_PER_PAGE);
+              return;
+            }
+            result.push(cursor.value);
+            if (result.length >= ITEMS_PER_PAGE) {
+              resolve(result);
+              return;
+            }
             cursor.continue();
-          } else {
-            console.log(`Found ${count} total entries, showing ${entries.length} on page ${page}`);
-            setLogs(entries);
-          }
-        };
+          };
+          req.onerror = () => reject(req.error);
+        });
 
-        req.onerror = (event) => {
-          console.error('Error fetching logs:', event);
-        };
+        if (!cancelled) setLogs(entries);
       } catch (error) {
-        console.error('Error in fetchRawLogs:', error);
+        console.error('Error fetching logs:', error);
       }
     }
 
     fetchRawLogs();
-  }, [page]);
+    return () => {
+      cancelled = true;
+    };
+  }, [page, reloadKey]);
 
   const handleCategorized = () => {
     setCategorizeUrl(null);
-    // Refresh the logs to show updated categories
-    setPage(page);
+    // Reload the current page to show updated categories
+    setReloadKey((key) => key + 1);
   };
 
   return (
