@@ -6,7 +6,8 @@ on:
   pull_request:
 
 jobs:
-  check:
+  # The job id must stay "biome": the main branch ruleset requires a check with this name
+  biome:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
